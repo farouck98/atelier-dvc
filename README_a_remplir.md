@@ -1,178 +1,236 @@
-# Atelier DVC — README à trous
+# Atelier DVC - Telco Customer Churn
 
-Compléter les commandes au fur et à mesure de l’atelier. Une commande
-correctement complétée doit s’exécuter sans erreur dans le terminal.
+Versionner un dataset et un modèle avec DVC, puis décrire un pipeline
+reproductible `prepare → train → evaluate`.
+
+Environnement : **Windows, PowerShell**, Python 3.12. Toutes les commandes
+se lancent depuis la racine du dépôt (`atelier-dvc\`), avec le venv activé.
 
 ## 1. Environnement
 
-```bash
+```powershell
 python -m venv .venv
-source .venv/bin/activate
-pip install -r ____________
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 ```
 
 Vérifier :
 
-```bash
-____ version
-kaggle ____
+```powershell
+dvc version
+kaggle --version
 ```
 
 ## 2. Dataset
 
-```bash
-mkdir -p data/____
-kaggle datasets download -d ______________________________ -p data/raw --unzip
-mv data/raw/WA_Fn-UseC_-Telco-Customer-Churn.csv data/raw/____________.csv
+Dataset public Kaggle `blastchar/telco-customer-churn` : 7 043 clients,
+21 colonnes, cible `Churn` (environ 26,5 % de positifs).
+
+```powershell
+New-Item -ItemType Directory -Force data\raw
+kaggle datasets download -d blastchar/telco-customer-churn -p data/raw --unzip
+Move-Item data\raw\WA_Fn-UseC_-Telco-Customer-Churn.csv data\raw\telco_churn.csv
 ```
+
+Alternative utilisée : copie fournie dans le kit, déplacée au même chemin
+`data\raw\telco_churn.csv`.
 
 Vérifier :
 
-```bash
-wc -____ data/raw/telco_churn.csv
-head -n ____ data/raw/telco_churn.csv
+```powershell
+(Get-Content data\raw\telco_churn.csv).Count      # 7044 = 7043 lignes + en-tête
+Get-Content data\raw\telco_churn.csv -TotalCount 5
 ```
 
 ## 3. Exécution sans DVC
 
-```bash
-python src/________.py
-python src/________.py
-python src/________.py
-cat ________.json
+```powershell
+python src/prepare.py
+python src/train.py
+python src/evaluate.py
+Get-Content metrics.json
 ```
 
 ## 4. Mise sous DVC
 
-### Étape 2 — Initialiser DVC
+Le dépôt a été créé sur GitHub puis cloné : il est déjà un dépôt Git,
+`git init` n'est donc pas nécessaire.
 
-```bash
-git ____
-dvc ____
-git add .____/ .dvcignore
+### Étape 2 - Initialiser DVC
+
+```powershell
+git init                 # inutile ici : dépôt cloné depuis GitHub
+dvc init
+git add .dvc/ .dvcignore
 git commit -m "chore: initialise DVC"
 ```
 
-### Étape 3 — Configurer le remote
+### Étape 3 - Configurer le remote
 
-```bash
-mkdir -p /tmp/____________
-dvc remote ____ -d local /tmp/____________
-dvc remote ____
+`/tmp` n'existant pas sous Windows, le remote est placé dans `C:\dvc-storage`,
+en dehors du dépôt.
+
+```powershell
+New-Item -ItemType Directory -Force C:\dvc-storage
+dvc remote add -d local C:\dvc-storage
+dvc remote list
+git add .dvc/config
+git commit -m "chore: configure le remote DVC local"
 ```
 
-### Étape 4 — Versionner le dataset
+### Étape 4 - Versionner le dataset
 
-```bash
-dvc ____ data/raw/telco_churn.csv
-git add data/raw/telco_churn.csv.____ data/raw/.gitignore
+```powershell
+dvc add data/raw/telco_churn.csv
+git add data/raw/telco_churn.csv.dvc data/raw/.gitignore
 git commit -m "data: versionne le dataset Telco"
-dvc ____
+dvc push
 ```
 
 Vérification :
 
-```bash
-dvc ________
-cat data/raw/telco_churn.csv.____
+```powershell
+dvc status -c
+Get-Content data\raw\telco_churn.csv.dvc
+git check-ignore -v data/raw/telco_churn.csv
 ```
 
-### Étape 5 — Versionner le premier modèle
+### Étape 5 - Versionner le premier modèle
 
-```bash
-python src/________.py
-python src/________.py
-dvc ____ models/model.pkl
-git add models/model.pkl.____ models/.gitignore
+```powershell
+python src/prepare.py
+python src/train.py
+dvc add models/model.pkl
+git add models/model.pkl.dvc models/.gitignore
 git commit -m "model: versionne le premier modèle"
-dvc ____
+dvc push
 ```
 
-### Étape 6 — Passer au pipeline
+### Étape 6 - Passer au pipeline
 
-Avant de déclarer models/model.pkl comme sortie de l’étape train, retirer son
-suivi par dvc add :
+Avant de déclarer `models/model.pkl` comme sortie de l'étape `train`, retirer
+son suivi par `dvc add` (un artefact est suivi soit par `dvc add`, soit comme
+sortie d'une étape, jamais les deux) :
 
-```bash
-dvc ________ models/model.pkl.dvc
+```powershell
+dvc remove models/model.pkl.dvc
 ```
 
-Puis créer dvc.yaml à partir de l’exemple :
+Puis créer `dvc.yaml` à partir de l'exemple :
 
-```bash
-cp dvc.yaml.________ dvc.yaml
+```powershell
+Copy-Item dvc.yaml.example dvc.yaml
 ```
 
-Dans dvc.yaml, compléter les trois étapes. Pour chaque étape, indiquer :
+Contenu de `dvc.yaml` :
 
-- la commande : cmd: python src/________.py
-- les dépendances : deps: [src/________.py, ________]
-- les paramètres utilisés : params: [________.________, …]
-- les sorties : outs: [________] ou metrics: [________]
+- prepare : `cmd: python src/prepare.py`,
+  `deps: [src/prepare.py, data/raw/telco_churn.csv]`,
+  `params: [prepare.test_size, prepare.random_state]`,
+  `outs: [data/processed]`
+- train : `cmd: python src/train.py`,
+  `deps: [src/train.py, data/processed/train.csv]`,
+  `params: [train.n_estimators, train.max_depth, train.random_state]`,
+  `outs: [models/model.pkl]`
+- evaluate : `cmd: python src/evaluate.py`,
+  `deps: [src/evaluate.py, models/model.pkl, data/processed/test.csv]`,
+  `metrics: [metrics.json]` (avec `cache: false`),
+  `plots: [reports/confusion_matrix.png]`
 
 Exécuter le pipeline :
 
-```bash
-dvc ________
-dvc metrics ________
-git add dvc.yaml dvc.________ metrics.json data/.gitignore models/.gitignore reports/.gitignore
+```powershell
+dvc repro
+dvc metrics show
+git add dvc.yaml dvc.lock metrics.json data/.gitignore models/.gitignore reports/.gitignore
+git add models/model.pkl.dvc     # enregistre la suppression du .dvc
 git commit -m "pipeline: premier run DVC"
+dvc push
 ```
 
-### Étape 7 — Démontrer la reproductibilité
+Contrôles :
 
-Modifier train.n_estimators dans params.yaml, par exemple 200 → 400, puis :
-
-```bash
-dvc ________
-dvc metrics ________
+```powershell
+dvc dag
+dvc status
+dvc status -c
 ```
 
-Observer : quelle étape est rejouée ? laquelle ne l’est pas ? pourquoi ?
+### Étape 7 - Démontrer la reproductibilité
+
+Modifier `train.n_estimators` dans `params.yaml` (200 → 400), puis :
+
+```powershell
+(Get-Content params.yaml) -replace 'n_estimators: 200', 'n_estimators: 400' | Set-Content params.yaml
+dvc params diff
+dvc repro
+dvc metrics diff
+git add params.yaml dvc.lock metrics.json
+git commit -m "exp: n_estimators 200 -> 400"
+dvc push
+```
+
+Observation :
+
+- `prepare` n'est **pas** rejouée : aucune de ses dépendances ni de ses
+  paramètres n'a changé par rapport à `dvc.lock`.
+- `train` est rejouée : elle déclare `train.n_estimators`, qui a changé.
+- `evaluate` est rejouée : sa dépendance `models/model.pkl` a un nouveau hash.
+  Le changement se propage en cascade dans le DAG.
 
 ## 5. Commandes DVC essentielles
 
-Compléter la description de chaque commande :
+- `dvc init` : initialise DVC dans le dépôt Git (crée `.dvc/` et `.dvcignore`)
+- `dvc remote add` : déclare un stockage distant (`-d` le marque par défaut)
+- `dvc remote list` : liste les remotes configurés et leur chemin
+- `dvc add` : fait suivre un fichier ou dossier par DVC (copie dans le cache, crée le `.dvc` et le `.gitignore`)
+- `dvc remove` : retire le suivi DVC d'un fichier (supprime le `.dvc`, garde le fichier)
+- `dvc push` : envoie le contenu du cache local vers le remote
+- `dvc pull` : récupère depuis le remote les fichiers référencés par les `.dvc` / `dvc.lock`
+- `dvc status` : indique si les données et les étapes sont à jour par rapport à `dvc.lock` (`-c` : compare cache et remote)
+- `dvc repro` : exécute le pipeline en ne rejouant que les étapes dont une dépendance ou un paramètre a changé
+- `dvc dag` : affiche le graphe des étapes et de leurs dépendances
+- `dvc metrics show` : affiche les métriques déclarées dans le pipeline
+- `dvc metrics diff` : compare les métriques du workspace avec celles d'un commit (par défaut HEAD)
 
-- dvc init : ________________________________________________
-- dvc remote add : ________________________________________________
-- dvc remote list : ________________________________________________
-- dvc add : ________________________________________________
-- dvc remove : ________________________________________________
-- dvc push : ________________________________________________
-- dvc pull : ________________________________________________
-- dvc status : ________________________________________________
-- dvc repro : ________________________________________________
-- dvc dag : ________________________________________________
-- dvc metrics show : ________________________________________________
-- dvc metrics diff : ________________________________________________
+## 6. Dépannage
 
-## 6. Dépannage — à compléter quand l’erreur survient
+- Erreur : `dvc remote list` et `dvc config core.remote` ne renvoient rien
+  Contexte : étape 3, après la création du dossier `C:\dvc-storage`
+  Cause : le dossier a été créé, mais `dvc remote add` n'avait pas été lancé
+  Solution : `dvc remote add -d local C:\dvc-storage`, puis commiter `.dvc/config`
 
-Noter ici les erreurs rencontrées et la solution appliquée. Ne pas anticiper :
-les erreurs font partie de l’apprentissage.
+- Erreur : remote incomplet (dataset absent de `C:\dvc-storage`)
+  Contexte : étape 4, `git push` fait mais `dvc push` oublié
+  Cause : Git et DVC se poussent séparément ; GitHub ne contient que le `.dvc` (le hash)
+  Solution : lancer `dvc push` (envoie tout ce qui manque), vérifier avec `dvc status -c`
 
-- Erreur : ________________________________________________
-  Contexte : ________________________________________________
-  Cause : ________________________________________________
-  Solution : ________________________________________________
+- Erreur : `DVC failed to load some metrics for following revisions: ''`
+  Contexte : étape 6, `dvc metrics show`
+  Cause : `metrics.json` absent du workspace, l'étape `evaluate` n'avait pas été exécutée
+  Solution : relancer `dvc repro` jusqu'à `evaluate`, puis `dvc metrics show`
 
-- Erreur : ________________________________________________
-  Contexte : ________________________________________________
-  Cause : ________________________________________________
-  Solution : ________________________________________________
+- Erreur : `/tmp/dvc-storage` introuvable
+  Contexte : étape 3 sous Windows
+  Cause : `/tmp` n'existe pas sous Windows
+  Solution : utiliser un chemin Windows, `C:\dvc-storage`
+
+- Erreur : `WARNING: Unable to find 'less' in the PATH`
+  Contexte : `dvc dag` sous Windows
+  Cause : pas de pager `less` sous Windows
+  Solution : sans effet, le graphe s'affiche directement ; avertissement ignoré
 
 ## 7. Journal de bord
 
-- Version de DVC :
-- Version du client Kaggle :
-- Date de téléchargement du dataset :
-- Nombre de lignes et de colonnes du CSV :
-- Remote configuré (nom, chemin) :
-- Hash DVC du dataset :
-- Hash DVC du modèle, ou étape qui le produit :
-- Commande unique de reproduction du pipeline :
-- Métrique principale retenue :
-- Paramètre modifié pour la démonstration :
-- Étape rejouée après modification :
-- Étape non rejouée après modification :
+- Version de DVC : _à compléter avec `dvc version`_ (3.67.1 attendue d'après `requirements.txt`)
+- Version du client Kaggle : _à compléter avec `kaggle --version`_
+- Date de récupération du dataset : 17/12/2026 (copie fournie dans le kit)
+- Nombre de lignes et de colonnes du CSV : 7 043 lignes, 21 colonnes
+- Remote configuré (nom, chemin) : `local`, `C:\dvc-storage` (par défaut)
+- Hash DVC du dataset : _à compléter avec le `md5` de `data\raw\telco_churn.csv.dvc`_
+- Hash DVC du modèle, ou étape qui le produit : produit par l'étape `train` (hash dans `dvc.lock`)
+- Commande unique de reproduction du pipeline : `dvc repro`
+- Métrique principale retenue : F1 (classes déséquilibrées, ~26,5 % de churn), ROC AUC en complément
+- Paramètre modifié pour la démonstration : `train.n_estimators` (200 → 400)
+- Étape rejouée après modification : `train`, puis `evaluate`
+- Étape non rejouée après modification : `prepare`
