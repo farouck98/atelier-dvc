@@ -3,7 +3,7 @@
 Versionner un dataset et un modèle avec DVC, puis décrire un pipeline
 reproductible `prepare → train → evaluate`.
 
-Environnement : **Windows, PowerShell**, Python 3.12. Toutes les commandes
+Environnement : **Windows 11, PowerShell**, Python 3.14.11 (le kit a été testé en 3.12, tout fonctionne en 3.14). Toutes les commandes
 se lancent depuis la racine du dépôt (`atelier-dvc\`), avec le venv activé.
 
 ## 1. Environnement
@@ -222,12 +222,12 @@ Observation :
 
 ## 7. Journal de bord
 
-- Version de DVC : _à compléter avec `dvc version`_ (3.67.1 attendue d'après `requirements.txt`)
-- Version du client Kaggle : _à compléter avec `kaggle --version`_
+- Version de DVC : 3.67.1 (pip), Python 3.14.11, cache en hardlink sur NTFS
+- Version du client Kaggle : Kaggle CLI 2.2.5
 - Date de récupération du dataset : 17/12/2026 (copie fournie dans le kit)
 - Nombre de lignes et de colonnes du CSV : 7 043 lignes, 21 colonnes
 - Remote configuré (nom, chemin) : `local`, `C:\dvc-storage` (par défaut)
-- Hash DVC du dataset : _à compléter avec le `md5` de `data\raw\telco_churn.csv.dvc`_
+- Hash DVC du dataset : md5 `3b0bfab28a8101b4e4fdd08025a5c235` (970 457 octets)
 - Hash DVC du modèle, ou étape qui le produit : produit par l'étape `train` (hash dans `dvc.lock`)
 - Commande unique de reproduction du pipeline : `dvc repro`
 - Métrique principale retenue : F1 (classes déséquilibrées, ~26,5 % de churn), ROC AUC en complément
