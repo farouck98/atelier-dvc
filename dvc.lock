@@ -1,0 +1,68 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python src/prepare.py
+    deps:
+    - path: data/raw/telco_churn.csv
+      hash: md5
+      md5: 3b0bfab28a8101b4e4fdd08025a5c235
+      size: 970457
+    - path: src/prepare.py
+      hash: md5
+      md5: 2a491281372d463c75c1ac215c363f4c
+      size: 1355
+    params:
+      params.yaml:
+        prepare.random_state: 42
+        prepare.test_size: 0.2
+    outs:
+    - path: data/processed
+      hash: md5
+      md5: 9f738e773cbd1f99cffe8a15befe124a.dir
+      size: 892809
+      nfiles: 2
+  train:
+    cmd: python src/train.py
+    deps:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 9e05cc70cab5a1d95e6ecbfd5578cd63
+      size: 713870
+    - path: src/train.py
+      hash: md5
+      md5: 70c4da84bcb398a6cadbb6670245bfd3
+      size: 1697
+    params:
+      params.yaml:
+        train.max_depth: 8
+        train.n_estimators: 200
+        train.random_state: 42
+    outs:
+    - path: models/model.pkl
+      hash: md5
+      md5: f404ac343bc9d4304ce0b92f262be8f0
+      size: 7839387
+  evaluate:
+    cmd: python src/evaluate.py
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 6d6851b7e3be9d94837cc17032db3c5f
+      size: 178939
+    - path: models/model.pkl
+      hash: md5
+      md5: f404ac343bc9d4304ce0b92f262be8f0
+      size: 7839387
+    - path: src/evaluate.py
+      hash: md5
+      md5: 9856ef479a93207d8870027689dae481
+      size: 1304
+    outs:
+    - path: metrics.json
+      hash: md5
+      md5: ea8afdced887406fc74df7697a2b05df
+      size: 66
+    - path: reports/confusion_matrix.png
+      hash: md5
+      md5: 09bb948a1730517bdb7349f911787dd9
+      size: 18130
