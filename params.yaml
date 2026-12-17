@@ -3,6 +3,6 @@ prepare:
   random_state: 42
 
 train:
-  n_estimators: 200
+  n_estimators: 400
   max_depth: 8
   random_state: 42
