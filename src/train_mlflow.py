@@ -42,7 +42,7 @@ from sklearn.preprocessing import OneHotEncoder  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 TRAIN = ROOT / "data" / "processed" / "train.csv"
 TEST = ROOT / "data" / "processed" / "test.csv"
-DVC_FILE = ROOT / "data" / "Telco-Customer-Churn.csv.dvc" #/ "raw" / "telco_churn.csv.dvc"
+DVC_FILE = ROOT / "data" / "raw" / "Telco-Customer-Churn.csv.dvc"
 REPORTS = ROOT / "reports"
 
 EXPERIMENT = "churn-classification"
